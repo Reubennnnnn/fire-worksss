@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Happy New Year Fireworks</title>
+<style>
+  html,body{margin:0;height:100%;background:#04050c;overflow:hidden;touch-action:none;font-family:system-ui,-apple-system,sans-serif;color:#fff}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hud{position:fixed;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5}
+  .badge{background:rgba(15,18,32,0.68);border:1px solid rgba(255,255,255,0.16);backdrop-filter:blur(10px);padding:8px 14px;border-radius:999px;font-size:13px;letter-spacing:0.02em}
+  .controls{display:flex;gap:8px;pointer-events:auto}
+  button{background:rgba(20,24,42,0.75);color:#fff;border:1px solid rgba(255,255,255,0.22);border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer;backdrop-filter:blur(10px)}
+  button:active{transform:scale(0.95)}
+  .caption-wrap{position:fixed;left:18px;right:18px;bottom:84px;text-align:center;pointer-events:none;z-index:5}
+  .caption{display:inline-block;max-width:680px;background:rgba(10,12,24,0.72);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(10px);padding:12px 18px;border-radius:16px;font-size:clamp(15px,3.8vw,21px);line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,0.45)}
+  .drawer{position:fixed;left:12px;right:12px;bottom:14px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .code-panel{display:none;width:100%;max-width:720px;max-height:36vh;overflow:auto;background:rgba(8,10,18,0.92);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#b8f2d0;white-space:pre-wrap;box-sizing:border-box}
+  .code-panel.open{display:block}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="hud">
+  <div class="badge">POV: she wants fireworks · Tap sky to launch</div>
+  <div class="controls">
+    <button id="soundBtn" type="button">Sound: Off</button>
+    <button id="burstBtn" type="button">Burst</button>
+  </div>
+</div>
+<div class="caption-wrap">
+  <div class="caption" id="caption">You are my favorite adventure ✨</div>
+</div>
+<div class="drawer">
+  <pre class="code-panel" id="codePanel">// Interactive New Year Fireworks
+const messages = [
+  "You are my favorite adventure ✨",
+  "Every day with you makes me fall in love even more ❤️",
+  "With you, everything just feels right 🥰",
+  "You are more amazing than I could ever ask for 💖",
+  "Having you in my life is the best thing ever 💫",
+  "I hope you enjoy these fireworks 🎆",
+  "Happy New Year to my favorite person! ❤️✨"
+];
+canvas.addEventListener("pointerdown", e => launchFirework(e.clientX, e.clientY));</pre>
+  <button id="codeBtn" type="button">Toggle Code View</button>
+</div>
+<script>
+const cv = document.getElementById('sky');
+const ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+const messages = [
+  "You are my favorite adventure ✨",
+  "Every day with you makes me fall in love even more ❤️",
+  "With you, everything just feels right 🥰",
+  "You are more amazing than I could ever ask for 💖",
+  "Having you in my life is the best thing ever 💫",
+  "I hope you enjoy these fireworks 🎆",
+  "Happy New Year to my favorite person! ❤️✨"
+];
+let msgIdx = 0;
+const captionEl = document.getElementById('caption');
+setInterval(() => {
+  msgIdx = (msgIdx + 1) % messages.length;
+  captionEl.textContent = messages[msgIdx];
+}, 4200);
+
+const palette = ['#ff4d6d','#ffbe0b','#3a86ff','#06d6a0','#ff9f1c','#c77dff','#ffffff'];
+const rockets = [], sparks = [];
+const stars = Array.from({length: 90}, () => ({
+  x: Math.random(), y: Math.random() * 0.78, r: Math.random() * 1.4 + 0.4, a: Math.random() * 0.7 + 0.2
+}));
+
+let audioCtx = null, soundOn = false;
+function playBoom(pitch = 140) {
+  if (!soundOn) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(36, now + 0.45);
+  gain.gain.setValueAtTime(0.14, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + 0.5);
+}
+
+function launchFirework(targetX, targetY) {
+  const startX = W * (0.2 + Math.random() * 0.6);
+  const startY = H + 10;
+  const color = palette[(Math.random() * palette.length) | 0];
+  rockets.push({ x: startX, y: startY, tx: targetX, ty: targetY, vx: (targetX - startX) / 42, vy: (targetY - startY) / 42, color, life: 42 });
+}
+
+function explode(x, y, color) {
+  playBoom(120 + Math.random() * 90);
+  const count = 65;
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+    const spd = 1.6 + Math.random() * 4.4;
+    sparks.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      alpha: 1,
+      decay: 0.012 + Math.random() * 0.014,
+      color: Math.random() < 0.2 ? '#ffffff' : color
+    });
+  }
+}
+
+cv.addEventListener('pointerdown', e => {
+  const rect = cv.getBoundingClientRect();
+  launchFirework(e.clientX - rect.left, Math.min(e.clientY - rect.top, H * 0.72));
+});
+
+document.getElementById('burstBtn').addEventListener('click', () => {
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => launchFirework(W * (0.18 + Math.random() * 0.64), H * (0.16 + Math.random() * 0.34)), i * 160);
+  }
+});
+
+const soundBtn = document.getElementById('soundBtn');
+soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? 'Sound: On' : 'Sound: Off';
+  if (soundOn && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+});
+
+const codePanel = document.getElementById('codePanel');
+document.getElementById('codeBtn').addEventListener('click', () => codePanel.classList.toggle('open'));
+
+let autoTimer = 0;
+function loop() {
+  ctx.fillStyle = 'rgba(4, 5, 12, 0.22)';
+  ctx.fillRect(0, 0, W, H);
+
+  for (const s of stars) {
+    ctx.fillStyle = `rgba(255,255,255,${s.a * (0.65 + 0.35 * Math.sin(performance.now() * 0.002 + s.x * 20))})`;
+    ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.x += r.vx; r.y += r.vy; r.life--;
+    ctx.fillStyle = r.color;
+    ctx.beginPath(); ctx.arc(r.x, r.y, 2.6, 0, Math.PI * 2); ctx.fill();
+    if (r.life <= 0) {
+      explode(r.x, r.y, r.color);
+      rockets.splice(i, 1);
+    }
+  }
+
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.055; p.vx *= 0.985; p.vy *= 0.985;
+    p.alpha -= p.decay;
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.1, 0, Math.PI * 2); ctx.fill();
+    if (p.alpha <= 0) sparks.splice(i, 1);
+  }
+  ctx.globalAlpha = 1;
+
+  autoTimer++;
+  if (autoTimer % 58 === 0) {
+    launchFirework(W * (0.18 + Math.random() * 0.64), H * (0.16 + Math.random() * 0.36));
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
